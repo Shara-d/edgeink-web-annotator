@@ -488,3 +488,98 @@ body {
   transition: opacity 140ms ease, transform 140ms ease;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Time-Capsule Snapshots & Anchor Health */
+.tree-snap {
+  font-size: 11px;
+  margin-right: 3px;
+  opacity: 0.85;
+}
+.health-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.health-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.health-pill.ok {
+  background: #dcfce7;
+  color: #166534;
+}
+.health-pill.warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+.health-pill.snap {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+.snap-viewer {
+  margin-bottom: 18px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+.snap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 13px;
+}
+.snap-meta {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 12px;
+  color: #64748b;
+}
+.snap-actions {
+  display: flex;
+  gap: 6px;
+}
+.snap-body {
+  max-height: 460px;
+  overflow-y: auto;
+  padding: 18px 22px;
+  line-height: 1.65;
+  font-size: 14px;
+  color: #1e293b;
+}
+.snap-body h1, .snap-body h2, .snap-body h3 {
+  margin: 14px 0 6px;
+  color: #0f172a;
+}
+.snap-body p {
+  margin: 0 0 10px;
+}
+.snap-body blockquote {
+  margin: 10px 0;
+  padding: 6px 12px;
+  border-left: 3px solid #94a3b8;
+  color: #475569;
+  background: #f8fafc;
+}
+.snap-body pre {
+  padding: 10px;
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 12px;
+}
+.snap-body .snap-li {
+  padding-left: 12px;
+}
