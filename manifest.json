@@ -1,0 +1,80 @@
+{
+  "manifest_version": 3,
+  "name": "EdgeInk \u2014 Web Page Annotator & Full-Page Capture",
+  "short_name": "EdgeInk",
+  "version": "1.3.0",
+  "description": "Edge PDF-style highlighting, freehand ink, shapes, text boxes, sticky notes, persistent local IndexedDB with a structured Saved Pages Tree Library (folders, custom names, tags, badges, pins, search, inline preview, combined folder PDF export), right-click brush controls, and full-page scrolling screenshots.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "EdgeInk \u2014 Annotate Page & Full Screenshot",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "storage",
+    "scripting",
+    "downloads",
+    "downloads.open",
+    "contextMenus",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content/storage.js",
+        "content/capture-bridge.js",
+        "content/annotations-pdf.js",
+        "content/annotator.js"
+      ],
+      "css": [
+        "content/highlights.css"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "commands": {
+    "toggle-toolbar": {
+      "suggested_key": {
+        "default": "Alt+A",
+        "mac": "Alt+A"
+      },
+      "description": "Toggle the EdgeInk annotation toolbar"
+    },
+    "full-screenshot": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "Capture full scrolling page screenshot with annotations"
+    },
+    "visible-screenshot": {
+      "suggested_key": {
+        "default": "Alt+Shift+V",
+        "mac": "Alt+Shift+V"
+      },
+      "description": "Capture visible area screenshot with annotations"
+    }
+  }
+}
