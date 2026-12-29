@@ -200,6 +200,47 @@ function updateStats() {
     `${pages.length} saved page${pages.length === 1 ? '' : 's'} · ${totalEdits} annotation${totalEdits === 1 ? '' : 's'} · ${folders.length} folder${folders.length === 1 ? '' : 's'}`;
 }
 
+function renderHealthBadges(p) {
+  const badges = [];
+  const h = p && p.anchorHealth;
+  if (h && h.total > 0) {
+    if (h.missing === 0) {
+      badges.push(`<span class="health-pill ok" title="All ${h.total} text highlights anchored on last visit">Anchored</span>`);
+    } else {
+      badges.push(`<span class="health-pill warn" title="${h.matched} of ${h.total} highlights anchored (${h.missing} missing)">Partial ${h.matched}/${h.total}</span>`);
+    }
+  }
+  if (p && p.hasSnapshot) {
+    badges.push(`<span class="health-pill snap" title="Offline Time-Capsule snapshot saved">Snapshot</span>`);
+  }
+  return badges.join('');
+}
+
+function applyHighlightsToSnapshotHtml(html, items) {
+  if (!html || !Array.isArray(items) || items.length === 0) return html || '';
+  const markups = items.filter((it) => it && ['highlight', 'underline', 'strikethrough'].includes(it.type) && it.exact);
+  let out = html;
+  for (const it of markups) {
+    const exactEsc = escapeHtml(String(it.exact).trim());
+    if (exactEsc.length < 3) continue;
+    const idx = out.indexOf(exactEsc);
+    if (idx === -1) continue;
+    const color = escapeHtml(it.color || '#ffeb3b');
+    let style = '';
+    if (it.type === 'highlight') {
+      style = `background:${color}66;padding:1px 2px;border-radius:3px;`;
+    } else if (it.type === 'underline') {
+      style = `text-decoration:underline;text-decoration-color:${color};text-decoration-thickness:2px;`;
+    } else if (it.type === 'strikethrough') {
+      style = `text-decoration:line-through;text-decoration-color:${color};text-decoration-thickness:2px;`;
+    }
+    const titleAttr = it.comment ? ` title="${escapeHtml(it.comment)}"` : '';
+    const wrapped = `<mark class="snap-mark" style="${style}"${titleAttr}>${exactEsc}</mark>`;
+    out = out.slice(0, idx) + wrapped + out.slice(idx + exactEsc.length);
+  }
+  return out;
+}
+
 function renderPageRow(p, depth) {
   const isSel = selected && selected.kind === 'page' && selected.url === p.url;
   const pad = 10 + depth * 16;
@@ -208,6 +249,7 @@ function renderPageRow(p, depth) {
     <div class="tree-row ${isSel ? 'selected' : ''}" data-sel-page="${escapeHtml(p.url)}" style="padding-left:${pad}px;" title="${escapeHtml(p.url)}">
       <span class="tree-dot" style="background:${escapeHtml(dotColor)};"></span>
       <span class="tree-name">${escapeHtml(displayName(p))}</span>
+      ${p.hasSnapshot ? '<span class="tree-snap" title="Offline Snapshot saved">📦</span>' : ''}
       ${p.pinned ? '<span class="tree-pin" title="Pinned">📌</span>' : ''}
       <span class="tree-count">${p.count}</span>
     </div>`;
@@ -585,11 +627,13 @@ function renderDetail() {
         <div style="flex:1;min-width:220px;">
           <input type="text" class="name-input" id="pg-custom-name" value="${escapeHtml(page.customName || '')}" placeholder="${escapeHtml(page.title || 'Add custom name...')}" title="Type a custom name for this saved page" />
           <div class="orig-title">Original title: ${escapeHtml(page.title || page.url)} · Last edited ${escapeHtml(formatDate(page.updatedAt))}</div>
+          <div class="health-row">${renderHealthBadges(page)}</div>
           <a href="${escapeHtml(page.url)}" target="_blank" class="orig-url">${escapeHtml(page.url)}</a>
         </div>
         <div class="action-strip">
           <button class="btn secondary sm" id="pg-pin-btn">${page.pinned ? '📌 Pinned' : 'Pin'}</button>
           <button class="btn primary sm" id="pg-open-btn">Open Page</button>
+          ${page.hasSnapshot ? '<button class="btn secondary sm" id="pg-snap-btn">View Snapshot</button>' : ''}
           <button class="btn secondary sm" id="pg-pdf-btn">PDF</button>
           <button class="btn secondary sm" id="pg-html-btn">HTML</button>
           <button class="btn danger sm" id="pg-del-btn">Delete</button>
@@ -618,6 +662,7 @@ function renderDetail() {
       </div>
     </div>
 
+    <div id="snap-viewer" class="snap-viewer hidden"></div>
     <div class="preview-heading">Inline Annotations Preview (${page.items.length})</div>
     <div class="ann-list">${renderAnnotationCards(page.items)}</div>
   `;
@@ -638,6 +683,52 @@ function renderDetail() {
   $('pg-open-btn').addEventListener('click', () => {
     chrome.tabs.create({ url: page.url, active: true });
   });
+
+  const snapBtn = $('pg-snap-btn');
+  if (snapBtn) {
+    snapBtn.addEventListener('click', async () => {
+      const box = $('snap-viewer');
+      if (!box) return;
+      if (!box.classList.contains('hidden')) {
+        box.classList.add('hidden');
+        snapBtn.textContent = 'View Snapshot';
+        return;
+      }
+      const res = await bgMsg({ type: 'EDGEINK_DB_GET_SNAPSHOT', url: page.url });
+      if (!res || !res.ok || !res.snapshot) {
+        showToast('No offline snapshot found for this page');
+        return;
+      }
+      const snap = res.snapshot;
+      const bodyHtml = applyHighlightsToSnapshotHtml(snap.html || '', page.items);
+      box.innerHTML = `
+        <div class="snap-head">
+          <div>
+            <strong>Offline Time-Capsule Snapshot</strong>
+            <span class="snap-meta">${snap.wordCount || 0} words · Saved ${escapeHtml(formatDate(snap.capturedAt))}</span>
+          </div>
+          <div class="snap-actions">
+            <button class="btn danger sm" id="snap-del-btn">Delete Snapshot</button>
+            <button class="btn secondary sm" id="snap-close-btn">Close</button>
+          </div>
+        </div>
+        <div class="snap-body">${bodyHtml}</div>
+      `;
+      box.classList.remove('hidden');
+      snapBtn.textContent = 'Hide Snapshot';
+
+      $('snap-close-btn').addEventListener('click', () => {
+        box.classList.add('hidden');
+        snapBtn.textContent = 'View Snapshot';
+      });
+      $('snap-del-btn').addEventListener('click', async () => {
+        if (!confirm('Delete the offline Time-Capsule snapshot for this page? Your highlights and notes will stay intact.')) return;
+        await bgMsg({ type: 'EDGEINK_DB_DELETE_SNAPSHOT', url: page.url });
+        showToast('Offline snapshot deleted');
+        await loadData();
+      });
+    });
+  }
 
   $('pg-folder-sel').addEventListener('change', async (e) => {
     await bgMsg({ type: 'EDGEINK_DB_UPDATE_META', url: page.url, patch: { folderId: e.target.value || null } });
