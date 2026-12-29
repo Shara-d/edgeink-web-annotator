@@ -287,6 +287,31 @@ function loadQuickLibrary(curUrl) {
   });
 }
 
+const saveSnapBtn = $('save-snapshot-btn');
+if (saveSnapBtn) {
+  saveSnapBtn.addEventListener('click', async () => {
+    if (!activeTabId) return;
+    const labelSpan = saveSnapBtn.querySelector('span');
+    if (labelSpan) labelSpan.textContent = 'Saving snapshot...';
+    saveSnapBtn.disabled = true;
+    try {
+      const ok = await ensureAndSend({ type: 'EDGEINK_CAPTURE_SNAPSHOT' });
+      if (ok && ok.ok) {
+        if (labelSpan) labelSpan.textContent = 'Snapshot Saved ✓';
+        if (currentNormUrl) loadQuickLibrary(currentNormUrl);
+      } else {
+        if (labelSpan) labelSpan.textContent = 'Snapshot failed';
+      }
+    } catch (_) {
+      if (labelSpan) labelSpan.textContent = 'Snapshot failed';
+    }
+    setTimeout(() => {
+      if (labelSpan) labelSpan.textContent = 'Save Offline Snapshot';
+      saveSnapBtn.disabled = false;
+    }, 1800);
+  });
+}
+
 $('open-lib-btn').addEventListener('click', () => {
   chrome.runtime.sendMessage({ type: 'EDGEINK_OPEN_LIBRARY' }, () => window.close());
 });
