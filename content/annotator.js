@@ -3367,12 +3367,47 @@
   };
 
   // ---------------- Runtime Message Listener ----------------
+  function reportAnchorHealth() {
+    const markups = state.items.filter((it) => ['highlight', 'underline', 'strikethrough'].includes(it.type));
+    if (markups.length === 0) return;
+    let matched = 0;
+    for (const item of markups) {
+      if (document.querySelector(`mark.edgeink-markup[data-edgeink-id="${item.id}"]`)) {
+        matched++;
+      }
+    }
+    const health = {
+      total: markups.length,
+      matched,
+      missing: markups.length - matched,
+      checkedAt: Date.now()
+    };
+    if (typeof S.saveAnchorHealth === 'function') {
+      S.saveAnchorHealth(location.href, health).catch(() => {});
+    }
+  }
+
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!msg || !msg.type) return false;
 
     if (msg.type === 'EDGEINK_PING') {
       sendResponse({ ok: true, visible: state.toolbarVisible, count: state.items.length, overlayVisible: state.overlayVisible });
       return false;
+    }
+
+    if (msg.type === 'EDGEINK_CAPTURE_SNAPSHOT') {
+      const snap = typeof S.captureReaderSnapshot === 'function' ? S.captureReaderSnapshot() : null;
+      if (!snap) {
+        sendResponse({ ok: false, error: 'Could not capture page snapshot.' });
+        return false;
+      }
+      S.saveSnapshot(location.href, snap)
+        .then((res) => {
+          if (typeof reportAnchorHealth === 'function') reportAnchorHealth();
+          sendResponse(res || { ok: false, error: 'Failed to save snapshot.' });
+        })
+        .catch((err) => sendResponse({ ok: false, error: String(err && err.message || err) }));
+      return true;
     }
 
     if (msg.type === 'EDGEINK_TOGGLE_TOOLBAR') {
@@ -3524,7 +3559,12 @@
     };
     const hasMarkups = state.items.some((it) => ['highlight', 'underline', 'strikethrough'].includes(it.type));
     if (hasMarkups) {
-      [450, 1300, 2800, 5000].forEach((ms) => setTimeout(reanchorMissingMarkups, ms));
+      [450, 1300, 2800, 5000].forEach((ms) => {
+        setTimeout(() => {
+          reanchorMissingMarkups();
+          if (ms === 5000) reportAnchorHealth();
+        }, ms);
+      });
     }
 
     // Flush any pending unsaved changes immediately when leaving or hiding tab
