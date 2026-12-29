@@ -442,7 +442,114 @@
     } catch (_) {}
     return false;
   }
+  // ---- Time-Capsule Offline Reader Snapshot Helpers ----
+  const SNAPSHOT_MAX_BYTES = 250 * 1024;
+  const SNAPSHOT_DROP_SELECTORS = [
+    'script', 'style', 'noscript', 'iframe', 'object', 'embed',
+    'canvas', 'video', 'audio', 'svg', 'img', 'picture',
+    'input', 'textarea', 'select', 'button', 'form',
+    '#edgeink-ui-host', '#edgeink-canvas-host'
+  ].join(',');
 
+  function escapeSnapshotHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function captureReaderSnapshot() {
+    try {
+      const root =
+        document.querySelector('article') ||
+        document.querySelector('main') ||
+        document.querySelector('[role="main"]') ||
+        document.body;
+      if (!root) return null;
+
+      const clone = root.cloneNode(true);
+      clone.querySelectorAll(SNAPSHOT_DROP_SELECTORS).forEach((el) => el.remove());
+
+      // Unwrap EdgeInk markup tags so snapshot stores clean original text
+      clone.querySelectorAll('mark.edgeink-markup').forEach((m) => {
+        const frag = document.createDocumentFragment();
+        while (m.firstChild) frag.appendChild(m.firstChild);
+        m.replaceWith(frag);
+      });
+
+      const lines = [];
+      const blockEls = clone.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li, blockquote, pre');
+      const seen = new Set();
+      if (blockEls.length > 0) {
+        blockEls.forEach((el) => {
+          if (el.closest('li, blockquote, pre') && el.tagName === 'P') return;
+          const t = String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!t || seen.has(t)) return;
+          seen.add(t);
+          const tag = el.tagName.toLowerCase();
+          if (/^h[1-6]$/.test(tag)) {
+            lines.push(`<${tag}>${escapeSnapshotHtml(t)}</${tag}>`);
+          } else if (tag === 'blockquote') {
+            lines.push(`<blockquote>${escapeSnapshotHtml(t)}</blockquote>`);
+          } else if (tag === 'pre') {
+            lines.push(`<pre>${escapeSnapshotHtml(t)}</pre>`);
+          } else if (tag === 'li') {
+            lines.push(`<p class="snap-li">&bull; ${escapeSnapshotHtml(t)}</p>`);
+          } else {
+            lines.push(`<p>${escapeSnapshotHtml(t)}</p>`);
+          }
+        });
+      }
+
+      const rawText = String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+      const text = rawText.slice(0, SNAPSHOT_MAX_BYTES);
+      let html = lines.length > 0
+        ? lines.join('\n')
+        : rawText.split(/\n+/).filter(Boolean).map((l) => `<p>${escapeSnapshotHtml(l.trim())}</p>`).join('\n');
+      if (html.length > SNAPSHOT_MAX_BYTES) {
+        html = html.slice(0, SNAPSHOT_MAX_BYTES);
+      }
+
+      const wordCount = text ? text.split(/\s+/).filter(Boolean).length : 0;
+      return {
+        url: normalizeUrl(location.href),
+        title: document.title || location.href,
+        text,
+        html,
+        wordCount,
+        byteSize: text.length + html.length,
+        capturedAt: Date.now()
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function saveSnapshot(rawUrl, snap) {
+    const norm = normalizeUrl(rawUrl);
+    const payload = snap || captureReaderSnapshot();
+    if (!payload) return { ok: false, error: 'Could not capture page snapshot.' };
+    return sendBgMessage({
+      type: 'EDGEINK_DB_SAVE_SNAPSHOT',
+      snapshot: { ...payload, url: norm }
+    });
+  }
+
+  async function loadSnapshot(rawUrl) {
+    const norm = normalizeUrl(rawUrl);
+    const res = await sendBgMessage({ type: 'EDGEINK_DB_GET_SNAPSHOT', url: norm });
+    return res && res.ok ? res.snapshot : null;
+  }
+
+  async function saveAnchorHealth(rawUrl, health) {
+    const norm = normalizeUrl(rawUrl);
+    return sendBgMessage({
+      type: 'EDGEINK_DB_UPDATE_META',
+      url: norm,
+      patch: { anchorHealth: health }
+    });
+  }
   global.EdgeInkStorage = {
     DEFAULT_PREFS,
     normalizeUrl,
@@ -456,6 +563,10 @@
     buildRangeFromSelection,
     findRangeFromAnchor,
     hexToRgba,
-    detectDarkPage
+    detectDarkPage,
+    captureReaderSnapshot,
+    saveSnapshot,
+    loadSnapshot,
+    saveAnchorHealth
   };
 })(window);
