@@ -1,11 +1,12 @@
-/* EdgeInk Persistent Local Annotations Database (IndexedDB v2 — Folders, Custom Names, Tags, Pins & Exact Page Data) */
+/* EdgeInk Persistent Local Annotations Database (IndexedDB v3 — Folders, Custom Names, Tags, Pins, Snapshots & Anchor Health) */
 (function (global) {
   'use strict';
 
   const DB_NAME = 'EdgeInkAnnotationsDB';
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   const STORE_PAGES = 'pages';
   const STORE_FOLDERS = 'folders';
+  const STORE_SNAPSHOTS = 'snapshots';
 
   let dbPromise = null;
 
@@ -26,6 +27,10 @@
         if (!db.objectStoreNames.contains(STORE_FOLDERS)) {
           const fstore = db.createObjectStore(STORE_FOLDERS, { keyPath: 'id' });
           fstore.createIndex('by_parent', 'parentId', { unique: false });
+        }
+        if (!db.objectStoreNames.contains(STORE_SNAPSHOTS)) {
+          const sstore = db.createObjectStore(STORE_SNAPSHOTS, { keyPath: 'url' });
+          sstore.createIndex('by_capturedAt', 'capturedAt', { unique: false });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -56,6 +61,8 @@
       pinned: !!rec.pinned,
       tags: Array.isArray(rec.tags) ? rec.tags.filter(Boolean) : [],
       badgeColor: rec.badgeColor || '',
+      hasSnapshot: !!rec.hasSnapshot,
+      anchorHealth: rec.anchorHealth && typeof rec.anchorHealth === 'object' ? rec.anchorHealth : null,
       createdAt: rec.createdAt || rec.updatedAt || Date.now(),
       updatedAt: rec.updatedAt || Date.now(),
       count: items.length,
@@ -94,6 +101,8 @@
       pinned: record.pinned !== undefined ? !!record.pinned : (existing ? !!existing.pinned : false),
       tags: record.tags !== undefined ? (Array.isArray(record.tags) ? record.tags.filter(Boolean) : []) : (existing ? existing.tags : []),
       badgeColor: record.badgeColor !== undefined ? String(record.badgeColor || '') : (existing ? existing.badgeColor : ''),
+      hasSnapshot: record.hasSnapshot !== undefined ? !!record.hasSnapshot : (existing ? !!existing.hasSnapshot : false),
+      anchorHealth: record.anchorHealth !== undefined ? record.anchorHealth : (existing ? existing.anchorHealth : null),
       createdAt: (existing && existing.createdAt) || now,
       updatedAt: record.updatedAt || now,
       count: items.length,
@@ -120,6 +129,8 @@
         ? Array.from(new Set((Array.isArray(patch.tags) ? patch.tags : []).map((t) => String(t).trim()).filter(Boolean)))
         : existing.tags,
       badgeColor: patch.badgeColor !== undefined ? String(patch.badgeColor || '') : existing.badgeColor,
+      hasSnapshot: patch.hasSnapshot !== undefined ? !!patch.hasSnapshot : existing.hasSnapshot,
+      anchorHealth: patch.anchorHealth !== undefined ? patch.anchorHealth : existing.anchorHealth,
       updatedAt: existing.updatedAt // keep annotation updatedAt intact unless changed
     };
 
@@ -133,8 +144,9 @@
   async function deletePage(url) {
     if (!url) return { ok: false };
     const db = await openDB();
-    const tx = db.transaction(STORE_PAGES, 'readwrite');
+    const tx = db.transaction([STORE_PAGES, STORE_SNAPSHOTS], 'readwrite');
     tx.objectStore(STORE_PAGES).delete(url);
+    tx.objectStore(STORE_SNAPSHOTS).delete(url);
     await txDone(tx);
     return { ok: true };
   }
@@ -160,12 +172,99 @@
               pinned: p.pinned,
               tags: p.tags,
               badgeColor: p.badgeColor,
+              hasSnapshot: p.hasSnapshot,
+              anchorHealth: p.anchorHealth,
               count: p.count,
               createdAt: p.createdAt,
               updatedAt: p.updatedAt
             }))
           );
         }
+      };
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  // ---- Time-Capsule Snapshots CRUD ----
+  async function saveSnapshot(record) {
+    if (!record || !record.url) return { ok: false, error: 'Missing snapshot URL' };
+    const now = Date.now();
+    const text = String(record.text || '');
+    const entry = {
+      url: record.url,
+      title: record.title || record.url,
+      text,
+      html: String(record.html || ''),
+      wordCount: Number(record.wordCount) || (text.trim() ? text.trim().split(/\s+/).length : 0),
+      byteSize: Number(record.byteSize) || (text.length + String(record.html || '').length),
+      capturedAt: record.capturedAt || now
+    };
+    const db = await openDB();
+    const tx = db.transaction([STORE_SNAPSHOTS, STORE_PAGES], 'readwrite');
+    tx.objectStore(STORE_SNAPSHOTS).put(entry);
+
+    const pstore = tx.objectStore(STORE_PAGES);
+    const getReq = pstore.get(record.url);
+    getReq.onsuccess = () => {
+      if (getReq.result) {
+        pstore.put({ ...getReq.result, hasSnapshot: true });
+      }
+    };
+
+    await txDone(tx);
+    return {
+      ok: true,
+      meta: {
+        url: entry.url,
+        title: entry.title,
+        wordCount: entry.wordCount,
+        byteSize: entry.byteSize,
+        capturedAt: entry.capturedAt
+      }
+    };
+  }
+
+  async function getSnapshot(url) {
+    if (!url) return null;
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_SNAPSHOTS, 'readonly');
+      const req = tx.objectStore(STORE_SNAPSHOTS).get(url);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function deleteSnapshot(url) {
+    if (!url) return { ok: false };
+    const db = await openDB();
+    const tx = db.transaction([STORE_SNAPSHOTS, STORE_PAGES], 'readwrite');
+    tx.objectStore(STORE_SNAPSHOTS).delete(url);
+    const pstore = tx.objectStore(STORE_PAGES);
+    const getReq = pstore.get(url);
+    getReq.onsuccess = () => {
+      if (getReq.result) {
+        pstore.put({ ...getReq.result, hasSnapshot: false });
+      }
+    };
+    await txDone(tx);
+    return { ok: true };
+  }
+
+  async function listSnapshots() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_SNAPSHOTS, 'readonly');
+      const req = tx.objectStore(STORE_SNAPSHOTS).getAll();
+      req.onsuccess = () => {
+        const list = (req.result || []).map((s) => ({
+          url: s.url,
+          title: s.title,
+          wordCount: s.wordCount || 0,
+          byteSize: s.byteSize || 0,
+          capturedAt: s.capturedAt || 0
+        }));
+        resolve(list);
       };
       req.onerror = () => reject(req.error);
     });
@@ -212,7 +311,6 @@
     const existing = folders.find((f) => f.id === id);
     if (!existing) return { ok: false, error: 'Folder not found.' };
 
-    // Prevent circular parent assignment
     let nextParent = patch.parentId !== undefined ? (patch.parentId || null) : existing.parentId;
     if (nextParent === id) nextParent = existing.parentId;
     if (nextParent) {
@@ -249,7 +347,6 @@
     const target = folders.find((f) => f.id === id);
     if (!target) return { ok: false, error: 'Folder not found.' };
 
-    // Collect this folder and all descendant folder IDs
     const toDelete = new Set([id]);
     let changed = true;
     while (changed) {
@@ -271,7 +368,6 @@
     for (const fid of toDelete) {
       fstore.delete(fid);
     }
-    // Move affected pages back to Ungrouped (null) so ZERO annotations are ever lost
     for (const p of pages) {
       if (p.folderId && toDelete.has(p.folderId)) {
         pstore.put({ ...p, folderId: null });
@@ -283,53 +379,71 @@
   }
 
   async function getLibrary({ includeItems = true } = {}) {
-    const [folders, pages] = await Promise.all([
+    const [folders, pages, snapshots] = await Promise.all([
       listFolders(),
-      getAllPages({ includeItems })
+      getAllPages({ includeItems }),
+      listSnapshots()
     ]);
-    return { folders, pages };
+    const snapUrls = new Set(snapshots.map((s) => s.url));
+    const enrichedPages = pages.map((p) => ({
+      ...p,
+      hasSnapshot: p.hasSnapshot || snapUrls.has(p.url)
+    }));
+    return { folders, pages: enrichedPages, snapshotCount: snapshots.length };
   }
 
   async function getStats() {
-    const [folders, pages] = await Promise.all([
+    const [folders, pages, snapshots] = await Promise.all([
       listFolders(),
-      getAllPages({ includeItems: false })
+      getAllPages({ includeItems: false }),
+      listSnapshots()
     ]);
     const totalEdits = pages.reduce((sum, p) => sum + (p.count || 0), 0);
     return {
       dbName: DB_NAME,
       folderCount: folders.length,
       pageCount: pages.length,
+      snapshotCount: snapshots.length,
       totalEdits
     };
   }
 
   async function exportAll() {
-    const [folders, pages] = await Promise.all([
+    const db = await openDB();
+    const [folders, pages, snapshots] = await Promise.all([
       listFolders(),
-      getAllPages({ includeItems: true })
+      getAllPages({ includeItems: true }),
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_SNAPSHOTS, 'readonly');
+        const req = tx.objectStore(STORE_SNAPSHOTS).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      })
     ]);
     return {
       exportedBy: 'EdgeInk Local Database',
-      version: 2,
+      version: 3,
       dbName: DB_NAME,
       exportedAt: new Date().toISOString(),
       folderCount: folders.length,
       pageCount: pages.length,
+      snapshotCount: snapshots.length,
       folders,
-      pages
+      pages,
+      snapshots
     };
   }
 
   async function importAll(payload) {
-    // Support both v1 array-of-pages and v2 { folders, pages }
     const pages = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.pages) ? payload.pages : []);
     const folders = !Array.isArray(payload) && payload && Array.isArray(payload.folders) ? payload.folders : [];
+    const snapshots = !Array.isArray(payload) && payload && Array.isArray(payload.snapshots) ? payload.snapshots : [];
 
     const db = await openDB();
-    const tx = db.transaction([STORE_FOLDERS, STORE_PAGES], 'readwrite');
+    const tx = db.transaction([STORE_FOLDERS, STORE_PAGES, STORE_SNAPSHOTS], 'readwrite');
     const fstore = tx.objectStore(STORE_FOLDERS);
     const pstore = tx.objectStore(STORE_PAGES);
+    const sstore = tx.objectStore(STORE_SNAPSHOTS);
 
     let importedFolders = 0;
     for (const f of folders) {
@@ -345,17 +459,35 @@
       importedFolders++;
     }
 
+    const snapUrlSet = new Set(snapshots.filter((s) => s && s.url).map((s) => s.url));
     let importedPages = 0;
     let importedEdits = 0;
     for (const p of pages) {
       if (!p || !p.url || !Array.isArray(p.items) || p.items.length === 0) continue;
-      pstore.put(normalizePageRecord(p));
+      const norm = normalizePageRecord(p);
+      if (snapUrlSet.has(norm.url)) norm.hasSnapshot = true;
+      pstore.put(norm);
       importedPages++;
       importedEdits += p.items.length;
     }
 
+    let importedSnapshots = 0;
+    for (const s of snapshots) {
+      if (!s || !s.url) continue;
+      sstore.put({
+        url: s.url,
+        title: s.title || s.url,
+        text: String(s.text || ''),
+        html: String(s.html || ''),
+        wordCount: Number(s.wordCount) || 0,
+        byteSize: Number(s.byteSize) || 0,
+        capturedAt: s.capturedAt || Date.now()
+      });
+      importedSnapshots++;
+    }
+
     await txDone(tx);
-    return { ok: true, importedFolders, importedPages, importedEdits };
+    return { ok: true, importedFolders, importedPages, importedEdits, importedSnapshots };
   }
 
   global.EdgeInkAnnotationsDB = {
@@ -366,6 +498,10 @@
     updatePageMeta,
     deletePage,
     getAllPages,
+    saveSnapshot,
+    getSnapshot,
+    deleteSnapshot,
+    listSnapshots,
     listFolders,
     createFolder,
     updateFolder,
