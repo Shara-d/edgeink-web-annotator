@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdgeInk Screenshot Preview</title>
+  <link rel="stylesheet" href="screenshot.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="left">
+      <img src="../icons/icon32.png" alt="EdgeInk" class="logo" />
+      <div class="meta">
+        <div id="page-title" class="page-title">Stitching screenshot...</div>
+        <div id="page-meta" class="page-meta">Loading captured tiles...</div>
+      </div>
+    </div>
+
+    <div class="center">
+      <button id="zoom-out" class="tool-btn" title="Zoom out">−</button>
+      <span id="zoom-label" class="zoom-label">Fit</span>
+      <button id="zoom-in" class="tool-btn" title="Zoom in">+</button>
+      <button id="zoom-fit" class="tool-btn" title="Fit to width">Fit Width</button>
+      <button id="zoom-100" class="tool-btn" title="Actual size">100%</button>
+    </div>
+
+    <div class="right">
+      <label class="save-as-toggle" title="Ask which folder to save into every time">
+        <input type="checkbox" id="save-as-chk" />
+        <span>Save As…</span>
+      </label>
+      <button id="copy-btn" class="btn secondary" disabled>Copy Image</button>
+      <button id="dl-jpg-btn" class="btn secondary" disabled>JPG</button>
+      <button id="dl-pdf-btn" class="btn secondary" disabled>PDF</button>
+      <button id="dl-png-btn" class="btn primary" disabled>Download PNG</button>
+    </div>
+  </header>
+
+  <div id="save-bar" class="save-bar">
+    <div class="save-bar-info">
+      <span id="save-status-badge" class="save-badge">Destination</span>
+      <span id="save-path-text" class="save-path-text">Your browser's default Downloads folder</span>
+    </div>
+    <div id="save-bar-actions" class="save-bar-actions hidden">
+      <button id="show-folder-btn" class="save-action-btn primary">Show in Folder</button>
+      <button id="open-file-btn" class="save-action-btn">Open File</button>
+      <button id="copy-path-btn" class="save-action-btn">Copy Path</button>
+    </div>
+  </div>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <main id="stage" class="stage">
+    <div id="loading" class="loading">
+      <div class="spinner"></div>
+      <div id="loading-text">Stitching full scrolling screenshot...</div>
+    </div>
+    <div id="canvas-stack" class="canvas-stack"></div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="../background/db.js"></script>
+  <script src="pdf-export.js"></script>
+  <script src="screenshot.js"></script>
+</body>
+</html>

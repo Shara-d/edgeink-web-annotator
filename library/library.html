@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdgeInk Library — Saved & Annotated Pages</title>
+  <link rel="stylesheet" href="library.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="../icons/icon32.png" alt="EdgeInk" class="logo" />
+      <div>
+        <div class="title">EdgeInk Saved Library</div>
+        <div id="lib-stats" class="subtitle">Loading local database...</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <input type="search" id="search-input" placeholder="Search names, URLs, tags, highlights, notes..." />
+    </div>
+
+    <div class="top-actions">
+      <button id="new-folder-btn" class="btn primary">+ New Folder</button>
+      <button id="backup-db-btn" class="btn secondary" title="Export entire local database (folders + all pages)">Backup DB</button>
+      <button id="restore-db-btn" class="btn secondary" title="Import a database backup JSON">Restore</button>
+      <input type="file" id="restore-input" accept="application/json,.json" hidden />
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="tree-pane">
+      <div id="tree-root" class="tree-root"></div>
+    </aside>
+
+    <section class="detail-pane">
+      <div id="detail-empty" class="empty-state">
+        <div class="empty-icon">🗂️</div>
+        <div class="empty-title">Select a saved page or folder</div>
+        <div class="empty-sub">Organize pages into custom folders, assign custom names, add tags &amp; color badges, preview annotations inline, or export an entire folder as a combined PDF.</div>
+      </div>
+
+      <div id="folder-detail" class="detail-view hidden"></div>
+      <div id="page-detail" class="detail-view hidden"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="../content/annotations-pdf.js"></script>
+  <script src="library.js"></script>
+</body>
+</html>

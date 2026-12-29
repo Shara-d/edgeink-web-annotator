@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdgeInk</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="head">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="EdgeInk" class="logo" />
+        <div>
+          <div class="title">EdgeInk</div>
+          <div class="subtitle">Web Page Annotator</div>
+        </div>
+      </div>
+      <span class="pill" id="count-pill">0 edits</span>
+    </header>
+
+    <div id="error-box" class="error-box hidden"></div>
+
+    <div id="progress-box" class="progress-box hidden">
+      <div class="prog-top">
+        <span id="prog-text">Capturing full page...</span>
+        <span id="prog-pct">0%</span>
+      </div>
+      <div class="prog-track">
+        <div class="prog-fill" id="prog-fill"></div>
+      </div>
+      <button id="cancel-cap-btn" class="link-btn danger">Cancel Capture</button>
+    </div>
+
+    <section class="section">
+      <button id="toggle-bar-btn" class="primary-btn">
+        <span class="btn-icon">✎</span>
+        <span id="toggle-bar-label">Open Annotation Toolbar</span>
+        <kbd>Alt+A</kbd>
+      </button>
+
+      <div class="quick-tools">
+        <button class="tool-tile" data-tool="highlight" title="Highlight Text (H)">
+          <span class="t-dot" style="background:#ffeb3b;"></span>
+          <span>Highlight</span>
+        </button>
+        <button class="tool-tile" data-tool="marker" title="Highlighter Pen (M)">
+          <span class="t-icon">Marker</span>
+          <span>Freehand</span>
+        </button>
+        <button class="tool-tile" data-tool="pen" title="Draw with Ink (P)">
+          <span class="t-icon">Pen</span>
+          <span>Draw Ink</span>
+        </button>
+        <button class="tool-tile" data-tool="shape" title="Arrows, Boxes, Ovals (R)">
+          <span class="t-icon">↗▢</span>
+          <span>Shapes</span>
+        </button>
+        <button class="tool-tile" data-tool="text" title="Add Inline Text (T)">
+          <span class="t-icon">T</span>
+          <span>Add Text</span>
+        </button>
+        <button class="tool-tile" data-tool="note" title="Sticky Note Pin (N)">
+          <span class="t-dot" style="background:#fef08a;border-color:#ca8a04;"></span>
+          <span>Add Note</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="section capture-section">
+      <div class="sec-label">Screenshot with All Edits</div>
+      <button id="shot-full-btn" class="capture-btn">
+        <div>
+          <div class="cap-title">Full Scrolling Page Screenshot</div>
+          <div class="cap-sub">Beginning to end with all drawings &amp; highlights</div>
+        </div>
+        <kbd>Alt+⇧+S</kbd>
+      </button>
+
+      <label class="toggle-row">
+        <input type="checkbox" id="expand-notes-chk" />
+        <span>Expand all sticky note cards in screenshot</span>
+      </label>
+
+      <button id="shot-vis-btn" class="ghost-btn">
+        <span>Visible Area Only</span>
+        <kbd>Alt+⇧+V</kbd>
+      </button>
+
+      <div id="saved-loc-box" class="saved-loc-box">
+        <div class="saved-loc-info">
+          <div class="saved-loc-label" id="saved-loc-label">Screenshot save location</div>
+          <div class="saved-loc-path" id="saved-loc-path">Your browser's Downloads folder (preview opens first with Save As option)</div>
+        </div>
+        <button id="show-saved-btn" class="saved-loc-btn">Show Folder</button>
+      </div>
+    </section>
+
+    <section class="section util-row util-row-4">
+      <button id="sidebar-btn" class="util-btn">Notes</button>
+      <button id="eye-btn" class="util-btn">Hide Edits</button>
+      <button id="export-pdf-btn" class="util-btn primary-util" title="Download exact-format PDF of all annotations">PDF Report</button>
+      <button id="export-md-btn" class="util-btn">.md</button>
+    </section>
+
+    <section class="section library-section">
+      <div class="lib-head">
+        <div class="sec-label">Saved Pages Library</div>
+        <button id="open-lib-btn" class="link-btn">Open Full Tree ↗</button>
+      </div>
+      <div id="cur-name-row" class="cur-name-row hidden">
+        <input type="text" id="cur-page-name-input" class="cur-name-input" placeholder="Give this page a custom name..." />
+      </div>
+      <div id="quick-lib-list" class="quick-lib-list"></div>
+    </section>
+
+    <footer class="foot">
+      <div id="stats-line" class="stats-line">Saved locally in Brave · 100% offline</div>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
