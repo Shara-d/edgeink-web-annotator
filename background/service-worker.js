@@ -741,6 +741,42 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === 'EDGEINK_DB_SAVE_SNAPSHOT') {
+    self.EdgeInkAnnotationsDB.saveSnapshot(msg.snapshot || {
+      url: msg.url,
+      title: msg.title,
+      text: msg.text,
+      html: msg.html,
+      wordCount: msg.wordCount,
+      byteSize: msg.byteSize,
+      capturedAt: Date.now()
+    })
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: String(err.message || err) }));
+    return true;
+  }
+
+  if (msg.type === 'EDGEINK_DB_GET_SNAPSHOT') {
+    self.EdgeInkAnnotationsDB.getSnapshot(msg.url)
+      .then((snapshot) => sendResponse({ ok: true, snapshot }))
+      .catch((err) => sendResponse({ ok: false, error: String(err.message || err) }));
+    return true;
+  }
+
+  if (msg.type === 'EDGEINK_DB_DELETE_SNAPSHOT') {
+    self.EdgeInkAnnotationsDB.deleteSnapshot(msg.url)
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: String(err.message || err) }));
+    return true;
+  }
+
+  if (msg.type === 'EDGEINK_DB_LIST_SNAPSHOTS') {
+    self.EdgeInkAnnotationsDB.listSnapshots()
+      .then((snapshots) => sendResponse({ ok: true, snapshots }))
+      .catch((err) => sendResponse({ ok: false, error: String(err.message || err) }));
+    return true;
+  }
+
   if (msg.type === 'EDGEINK_OPEN_LIBRARY') {
     const libUrl = chrome.runtime.getURL('library/library.html');
     chrome.tabs.query({ url: libUrl + '*' }, (tabs) => {
